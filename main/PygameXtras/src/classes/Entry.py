@@ -8,8 +8,7 @@ class Entry(Button):
         """
         Click to activate, click somewhere else to deactivate.
         If active, typed letters will appear on the widget.
-        An indication, that the entry widget is active, has to
-        be implemented externally (use self.get_state()).
+        Use self.get_state() to check whether the entry is active.
 
         IMPORTANT:
             - The update method takes a complete event list as
@@ -17,11 +16,11 @@ class Entry(Button):
             - Entries (unlike buttons) should NOT be updated in an if-statement!
 
         Additional keywords:
-            max_chars / mc
+            max_chars / mc / max
                 maximum number of characters
                 Type: int
             text_when_empty / twe
-                text that appears when there is currently no other content
+                text shown when the entry is empty and the cursor is not visible
                 Type: str
             auto_style / ast
                 if text_when_empty is set, this text will appear italic,
@@ -32,16 +31,19 @@ class Entry(Button):
             strict_input / si
                 only allow numeric ("int", "float", 0 - +inf by using "int+" / "float+") or alphabetic ("str") input
                 Type: str
-            show_cursor
+            show_cursor / sc
                 show a moveable (left and right) cursor, that makes it possible
                 to edit text in the middle without deleting everything to its right
                 Type: bool
         """
 
+        # Consume all Entry-specific names before Label validates the remaining kwargs.
+        def pop_option(*names, default=None):
+            values = [kwargs.pop(name, None) for name in names]
+            return next((value for value in values if value is not None), default)
+
         # max_chars
-        self.max_chars = kwargs.get("max_chars", None)
-        if self.max_chars == None:
-            self.max_chars = kwargs.get("max", None)
+        self.max_chars = pop_option("max_chars", "max", "mc")
         # assertion
         if self.max_chars != None:
             assert type(self.max_chars) == int, (
@@ -52,9 +54,7 @@ class Entry(Button):
             )
 
         # min_chars
-        self.min_chars = kwargs.get("min_chars", None)
-        if self.min_chars == None:
-            self.min_chars = kwargs.get("min", None)
+        self.min_chars = pop_option("min_chars", "min")
         # assertion
         if self.min_chars != None:
             assert type(self.min_chars) == int, (
@@ -65,26 +65,16 @@ class Entry(Button):
             )
 
         # text_when_empty
-        self.text_when_empty = kwargs.get("text_when_empty", None)
-        if self.text_when_empty == None:
-            self.text_when_empty = kwargs.get("twe", None)
+        self.text_when_empty = pop_option("text_when_empty", "twe")
         if self.text_when_empty != None:
             self.text_when_empty = str(self.text_when_empty)
         # assertion not needed
 
         # auto_style
-        self.auto_style = kwargs.get("auto_style", None)
-        if self.auto_style == None:
-            self.auto_style = kwargs.get("ast", None)
-        if self.auto_style == None:
-            self.auto_style = False
-        # assertion
-        self.auto_style = bool(self.auto_style)
+        self.auto_style = bool(pop_option("auto_style", "ast", default=False))
 
         # strict_input
-        self.strict_input = kwargs.get("strict_input", None)
-        if self.strict_input == None:
-            self.strict_input = kwargs.get("si", None)
+        self.strict_input = pop_option("strict_input", "si")
         # assertion
         assert self.strict_input is None or self.strict_input in [
             "int",
@@ -95,11 +85,7 @@ class Entry(Button):
         ], f"invalid argument for 'strict_input': {self.strict_input}"
 
         # show_cursor
-        self.show_cursor = kwargs.get("show_cursor", None)
-        if self.show_cursor == None:
-            self.show_cursor = kwargs.get("sc", True)
-        # assertion
-        self.show_cursor = bool(self.show_cursor)
+        self.show_cursor = bool(pop_option("show_cursor", "sc", default=True))
         self.__cursor_pos = (
             0  # 0 means "at the end", while 2 means "2 characters from the end", ...
         )
@@ -107,7 +93,7 @@ class Entry(Button):
 
         self.__state__ = False
         self.__old_state__ = False
-        self.__force__ = False  # used to set state even before the update method
+        self.__force__ = None  # set_state() overrides the next update only
         self.__permanent_state__ = None
         self.__value__ = str(text)
         self.__old_value__ = str(text)
@@ -120,7 +106,7 @@ class Entry(Button):
         self.bold_init = self.bold
         self.italic_init = self.italic
 
-        self.__manage_twe()
+        self.__refresh_text()
 
     def update(self, event_list, button: int = 1, offset: tuple = (0, 0)) -> bool:
         """
@@ -280,17 +266,10 @@ class Entry(Button):
             or self.__cursor_pos != self.__old_cursor_pos
             or self.__old_state__ != self.__state__
         ):
-            if self.show_cursor:
-                if self.__old_state__ != self.__state__:
-                    self.__cursor_pos = 0
-                else:
-                    self.__clamp_cursor()
-                self.__old_cursor_pos = self.__cursor_pos
+            if self.show_cursor and self.__old_state__ != self.__state__:
+                self.__cursor_pos = 0
             self.__old_state__ = self.__state__
             self.__refresh_text()
-
-            # maybe the following line has to be unindented once, I am not sure
-            self.__manage_twe()
 
     def get_state(self):
         """
@@ -347,22 +326,22 @@ class Entry(Button):
         self.__permanent_state__ = None
 
     def __refresh_text(self):
+        text = self.__value__
+        showing_placeholder = False
         if self.show_cursor and self.__state__:
-            chars = list(self.__value__)
-            chars.insert(len(self.__value__) - self.__cursor_pos, "|")
-            self.update_text("".join(chars))
-        else:
-            self.update_text(self.__value__)
-        self.__old_value__ = self.__value__
+            self.__clamp_cursor()
+            chars = list(text)
+            chars.insert(len(text) - self.__cursor_pos, "|")
+            text = "".join(chars)
+        elif not text and self.text_when_empty is not None:
+            text = self.text_when_empty
+            showing_placeholder = True
 
-    def __manage_twe(self):
-        if self.text_when_empty != None and len(self.__value__) == 0:
-            self.update_text(self.text_when_empty)
-            if self.auto_style:
-                self.set_style(italic=True)
-        else:
-            if self.auto_style:
-                self.set_style(self.bold_init, self.italic_init)
+        self.update_text(text)
+        if self.auto_style:
+            self.set_style(self.bold_init, showing_placeholder or self.italic_init)
+        self.__old_cursor_pos = self.__cursor_pos
+        self.__old_value__ = self.__value__
 
     def __clamp_cursor(self):
         self.__cursor_pos = max(0, min(self.__cursor_pos, len(self.__value__)))
