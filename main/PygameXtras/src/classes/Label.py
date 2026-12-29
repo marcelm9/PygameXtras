@@ -234,7 +234,7 @@ class Label:
             self.textcolor = (0, 0, 0)
         # assertion
         if self.textcolor != None:
-            self.textcolor = Color.parse(self.textcolor)
+            self.textcolor = self._parse_color("textcolor", self.textcolor)
 
         # backgroundcolor
         self.backgroundcolor = kw.get("backgroundcolor", None)
@@ -242,7 +242,7 @@ class Label:
             self.backgroundcolor = kw.get(self.ABBREVIATIONS["backgroundcolor"], None)
         # assertion
         if self.backgroundcolor != None:
-            self.backgroundcolor = Color.parse(self.backgroundcolor)
+            self.backgroundcolor = self._parse_color("backgroundcolor", self.backgroundcolor)
 
         # backgroundcolor backup
         self.backgroundcolor_init = self.backgroundcolor
@@ -317,7 +317,7 @@ class Label:
             self.bordercolor = (0, 0, 0)
         # assertion
         if self.bordercolor != None:
-            self.bordercolor = Color.parse(self.bordercolor)
+            self.bordercolor = self._parse_color("bordercolor", self.bordercolor)
 
         # force_width
         self.force_width = kw.get("force_width", None)
@@ -753,6 +753,16 @@ class Label:
             self.text = str(text)
             self.__create__()
 
+    def _parse_color(self, name, value):
+        try:
+            return Color.parse(value)
+        except ValueError:
+            raise ValueError(
+                f"{type(self).__name__}.{name} ({self.ABBREVIATIONS[name]}): "
+                "expected a color name, grayscale integer or RGB triplet "
+                f"with integer values from 0-255, got {value!r}"
+            ) from None
+
     def update_colors(self, textcolor=None, backgroundcolor=None, bordercolor=None):
         """
         Updates the colors of a widget. Call this
@@ -761,10 +771,10 @@ class Label:
         This method can be called every loop without worrying about performance problems.
         """
         if textcolor != None and textcolor != self.textcolor:
-            self.textcolor = Color.parse(textcolor)
+            self.textcolor = self._parse_color("textcolor", textcolor)
             self.__create__()
         if backgroundcolor != None and backgroundcolor != self.backgroundcolor:
-            c = Color.parse(backgroundcolor)
+            c = self._parse_color("backgroundcolor", backgroundcolor)
             self.backgroundcolor = c
             self.backgroundcolor_init = c
             val = 50
@@ -775,7 +785,7 @@ class Label:
             )
             self.__create__()
         if bordercolor != None and bordercolor != self.bordercolor:
-            self.bordercolor = Color.parse(bordercolor)
+            self.bordercolor = self._parse_color("bordercolor", bordercolor)
 
     def update_borderwidth(self, borderwidth: int):
         """
