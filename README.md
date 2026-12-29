@@ -147,3 +147,8 @@ template|t|dict|injects style keywords from the given template|`None`|LBE
 margin|m|PositiveInt, Size4|adds a margin that decreases the size of the Label without affecting its position |`None`|LBE
 font_file|ff|str|sets the font of the Label to the given font|`None`|LBE
 text_align|ta|str|sets the text alignment when text is wrapped (for example using `\n` or `force_width`)|`center`|LB
+max_chars|mc, max|non-negative int|stops new input at this length and preserves text after the cursor|`None`|E
+min_chars|min|non-negative int|stops Backspace from reducing the text length below this limit|`None`|E
+
+These limits apply to keyboard edits. An Entry can start empty even with
+`min_chars=1`, and you can still use `set()` and `clear()` to change its value.

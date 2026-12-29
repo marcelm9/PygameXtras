@@ -78,6 +78,44 @@ class TestEntry(unittest.TestCase):
         self.assertEqual(entry.min_chars, 1)
         self.assertEqual(entry.strict_input, "str")
 
+    def test_max_chars_keeps_text_after_cursor(self):
+        entry = self.make_entry(max_chars=3)
+        entry.set("ac")
+        entry.set_state(True)
+        entry.update([])
+        entry.update([pygame.event.Event(pygame.KEYUP, key=pygame.K_LEFT)])
+        entry.update(
+            [
+                pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b),
+                pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x),
+            ]
+        )
+        self.assertEqual(entry.get(), "abc")
+        self.assertEqual(entry.text, "ab|c")
+
+        entry.update([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x)])
+        self.assertEqual(entry.get(), "abc")
+        self.assertEqual(entry.text, "ab|c")
+
+    def test_min_chars_stops_backspace_but_allows_clear(self):
+        for show_cursor in (True, False):
+            with self.subTest(show_cursor=show_cursor):
+                entry = self.make_entry(min_chars=1, show_cursor=show_cursor)
+                entry.set("ab")
+                entry.set_state(True)
+                backspace = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_BACKSPACE)
+                entry.update([backspace, backspace])
+                self.assertEqual(entry.get(), "a")
+                entry.clear()
+                self.assertEqual(entry.get(), "")
+
+    def test_focus_does_not_truncate_text_set_by_the_caller(self):
+        entry = self.make_entry(mc=2)
+        entry.set("abc")
+        entry.set_state(True)
+        entry.update([])
+        self.assertEqual(entry.get(), "abc")
+
     def test_unknown_keyword_is_still_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown_option"):
             self.make_entry(twe="Name", unknown_option=True)

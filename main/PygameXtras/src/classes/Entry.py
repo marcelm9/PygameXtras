@@ -17,8 +17,12 @@ class Entry(Button):
 
         Additional keywords:
             max_chars / mc / max
-                maximum number of characters
-                Type: int
+                stop accepting keyboard input at this length, preserving
+                existing text on both sides of the cursor
+                Type: non-negative int
+            min_chars / min
+                stop Backspace from shortening the text below this length
+                Type: non-negative int
             text_when_empty / twe
                 text shown when the entry is empty and the cursor is not visible
                 Type: str
@@ -35,6 +39,9 @@ class Entry(Button):
                 show a moveable (left and right) cursor, that makes it possible
                 to edit text in the middle without deleting everything to its right
                 Type: bool
+
+        Both character limits default to None and apply only to keyboard
+        edits. The initial text, set() and clear() remain unrestricted.
         """
 
         # Consume all Entry-specific names before Label validates the remaining kwargs.
@@ -217,6 +224,10 @@ class Entry(Button):
 
             # adding chars
             val = self.__keyboard__.get(event_list)
+            if self.max_chars is not None:
+                # Limit the insertion so the suffix after the cursor survives.
+                remaining = max(0, self.max_chars - len(self.__value__))
+                val = val[:remaining]
             new_val_list: list = list(self.__value__)
             new_val_list.insert(len(self.__value__) - self.__cursor_pos, val)
             new_val: str = "".join(new_val_list)
@@ -256,10 +267,6 @@ class Entry(Button):
 
             else:
                 self.__value__ = new_val
-
-            # dealing with self.max_chars
-            if self.max_chars is not None:
-                self.__value__ = self.__value__[: self.max_chars]
 
         if (
             self.__value__ != self.__old_value__
