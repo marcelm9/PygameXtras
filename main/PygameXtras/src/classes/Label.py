@@ -78,7 +78,10 @@ class Label:
                 adds the given amount of pixels to the top and bottom (-> y axis) of the text
                 Type: int
             borderwidth
-                width of the border
+                default width for all four sides of the border
+                Type: int
+            borderwidth_top, borderwidth_right, borderwidth_bottom, borderwidth_left
+                override the width of one side in pixels. Zero hides that side.
                 Type: int
             bordercolor
                 color of the border
@@ -152,6 +155,10 @@ class Label:
             "x_axis_addition": "xad",
             "y_axis_addition": "yad",
             "borderwidth": "bw",
+            "borderwidth_top": "bwt",
+            "borderwidth_right": "bwr",
+            "borderwidth_bottom": "bwb",
+            "borderwidth_left": "bwl",
             "bordercolor": "bc",
             "force_width": "fw",
             "force_height": "fh",
@@ -308,6 +315,22 @@ class Label:
         # assertion
         if self.borderwidth != None:
             self.borderwidth = PositiveInt.parse(self.borderwidth)
+
+        # Keep overrides separate so update_borderwidth still affects omitted sides.
+        self._border_widths = {}
+        self._border_key = None
+        for side in ("top", "right", "bottom", "left"):
+            name = f"borderwidth_{side}"
+            width = kw.get(name)
+            if width is None:
+                width = kw.get(self.ABBREVIATIONS[name])
+            if width is not None:
+                try:
+                    self._border_widths[side] = PositiveInt.parse(width)
+                except ValueError as error:
+                    raise ValueError(
+                        f"{type(self).__name__}.{name}: {error}"
+                    ) from error
 
         # bordercolor
         self.bordercolor = kw.get("bordercolor", None)
@@ -681,17 +704,7 @@ class Label:
             else:
                 self.surface.blit(self.image, self.background_rect)
 
-        if self.borderwidth > 0:
-            pygame.draw.rect(
-                self.surface,
-                self.bordercolor,
-                self.background_rect,
-                self.borderwidth,
-                border_top_left_radius=self.borderradius[0],
-                border_top_right_radius=self.borderradius[1],
-                border_bottom_right_radius=self.borderradius[2],
-                border_bottom_left_radius=self.borderradius[3],
-            )
+        self._draw_border(self.surface)
         self.surface.blit(self.text_surface, self.text_rect)
 
     def draw_to(self, surface: pygame.Surface):
@@ -731,18 +744,72 @@ class Label:
             else:
                 surface.blit(self.image, self.background_rect)
 
-        if self.borderwidth > 0:
+        self._draw_border(surface)
+        surface.blit(self.text_surface, self.text_rect)
+
+    def _draw_border(self, surface: pygame.Surface):
+        rect = self.background_rect
+        if not self._border_widths:
+            if not self.borderwidth:
+                return
             pygame.draw.rect(
                 surface,
                 self.bordercolor,
-                self.background_rect,
+                rect,
                 self.borderwidth,
                 border_top_left_radius=self.borderradius[0],
                 border_top_right_radius=self.borderradius[1],
                 border_bottom_right_radius=self.borderradius[2],
                 border_bottom_left_radius=self.borderradius[3],
             )
-        surface.blit(self.text_surface, self.text_rect)
+            return
+
+        if rect.width <= 0 or rect.height <= 0:
+            return
+
+        # Reuse the border across frames, even when the widget moves.
+        key = (
+            rect.size,
+            self.borderwidth,
+            tuple(self.borderradius),
+            tuple(self.bordercolor),
+        )
+        if key != self._border_key:
+            self._border_surface = self._make_border_surface()
+            self._border_key = key
+        surface.blit(self._border_surface, rect)
+
+    def _make_border_surface(self) -> pygame.Surface:
+        # Cut out the interior on a separate surface to preserve any image underneath.
+        rect = self.background_rect
+        top, right, bottom, left = (
+            self._border_widths.get(side, self.borderwidth)
+            for side in ("top", "right", "bottom", "left")
+        )
+        tl, tr, br, bl = self.borderradius
+        border = pygame.Surface(rect.size, pygame.SRCALPHA)
+        pygame.draw.rect(
+            border,
+            self.bordercolor,
+            border.get_rect(),
+            border_top_left_radius=tl,
+            border_top_right_radius=tr,
+            border_bottom_left_radius=bl,
+            border_bottom_right_radius=br,
+        )
+        width = rect.width - left - right
+        height = rect.height - top - bottom
+        if width > 0 and height > 0:
+            pygame.draw.rect(
+                border,
+                (0, 0, 0, 0),
+                (left, top, width, height),
+                border_top_left_radius=max(0, tl - min(top, left)),
+                border_top_right_radius=max(0, tr - min(top, right)),
+                border_bottom_left_radius=max(0, bl - min(bottom, left)),
+                border_bottom_right_radius=max(0, br - min(bottom, right)),
+            )
+        return border
 
     def update_text(self, text):
         """
@@ -789,7 +856,7 @@ class Label:
 
     def update_borderwidth(self, borderwidth: int):
         """
-        Updates the borderwidth of the widget. Call
+        Updates the width of sides without an explicit override. Call
         this method before drawing to the screen.
         """
         self.borderwidth = PositiveInt.parse(borderwidth)
