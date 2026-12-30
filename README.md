@@ -127,7 +127,11 @@ antialias|aa|bool|whether antialiasing should be used|`True`|LBE
 font|f|str|font style (to see all built-in fonts, run `PygameXtras.get_fonts()`)|`verdana`|LBE
 x_axis_addition|xad|PositiveInt|adds pixels to the background of the label along the x axis|`0`|LBE
 y_axis_addition|yad|PositiveInt|adds pixels to the background of the label along the y axis|`0`|LBE
-borderwidth|bw|PositiveInt|sets the borderwidth|`0`|LBE
+borderwidth|bw|PositiveInt|default width of all four borders in pixels|`0`|LBE
+borderwidth_top|bwt|PositiveInt|width of the top border|`borderwidth`|LBE
+borderwidth_right|bwr|PositiveInt|width of the right border|`borderwidth`|LBE
+borderwidth_bottom|bwb|PositiveInt|width of the bottom border|`borderwidth`|LBE
+borderwidth_left|bwl|PositiveInt|width of the left border|`borderwidth`|LBE
 bordercolor|bc|Color|sets the bordercolor|`(0,0,0)`|LBE
 force_width|fw|PositiveInt|sets the width of the Label to the given size|`None`|LBE
 force_height|fh|PositiveInt|sets the height of the Label to the given size|`None`|LBE
@@ -152,3 +156,11 @@ min_chars|min|non-negative int|stops Backspace from reducing the text length bel
 
 These limits apply to keyboard edits. An Entry can start empty even with
 `min_chars=1`, and you can still use `set()` and `clear()` to change its value.
+
+### Individual borders
+
+For a button with just a bottom border, use
+`px.Button(screen, "Play", 24, (100, 50), borderwidth_bottom=2, bc="blue")`.
+To draw a one-pixel border on every side except the top, use `bw=1, bwt=0`.
+Sides without an explicit width follow `borderwidth`, including later calls to
+`update_borderwidth()`.
